@@ -11,23 +11,27 @@ import {
 } from "@/components/ui/collapsible";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import type {
-  ReconcileResult,
-  ReconcileEmployeeResult,
-  ReconcileCategoryResult,
-} from "../../actions/reconcileTimecard";
+import type { ReconcileCategoryResult } from "../../actions/reconcileTimecard";
+import type { TimecardResult, TimecardRow } from "./bonusSplit";
 import type { EarlyClockIn, MissedPunch } from "@/lib/parseTimecardCsv";
 import { groupEarlyClockIns } from "./EarlyClockIns";
 import type { ShopCardCheck } from "./shopCardChecks";
 
-type CategoryKey = "vacation" | "holiday" | "commission" | "mileage" | "bonus";
+type CategoryKey =
+  | "vacation"
+  | "holiday"
+  | "commission"
+  | "mileage"
+  | "monthlyBonus"
+  | "christmasBonus";
 
 const CATEGORIES: { key: CategoryKey; label: string; unit: "hrs" | "$" }[] = [
   { key: "vacation", label: "Vacation", unit: "hrs" },
   { key: "holiday", label: "Holiday", unit: "hrs" },
   { key: "commission", label: "Commission", unit: "$" },
   { key: "mileage", label: "Mileage", unit: "$" },
-  { key: "bonus", label: "Bonus", unit: "$" },
+  { key: "monthlyBonus", label: "Monthly bonus", unit: "$" },
+  { key: "christmasBonus", label: "Christmas bonus (Cbonus)", unit: "$" },
 ];
 
 interface ChecklistItem {
@@ -87,7 +91,7 @@ function categoryInstruction(
 }
 
 function buildGroups(
-  result: ReconcileResult,
+  result: TimecardResult,
   earlyClockIns: EarlyClockIn[],
   missedPunches: MissedPunch[],
   shopCardChecks: ShopCardCheck[],
@@ -108,7 +112,7 @@ function buildGroups(
 
   const employeeGroups: EmployeeGroup[] = [];
 
-  result.employees.forEach((emp: ReconcileEmployeeResult, i) => {
+  result.employees.forEach((emp: TimecardRow, i) => {
     const items: ChecklistItem[] = [];
 
     if (emp.matchedBy === "unmatched") {
@@ -127,6 +131,7 @@ function buildGroups(
       });
     }
     for (const c of CATEGORIES) {
+      if (c.key === "christmasBonus" && emp.christmasPaycorOnly) continue;
       const item = categoryInstruction(c.label, c.unit, emp[c.key]);
       if (item) items.push(item);
     }
@@ -316,7 +321,7 @@ export function ChangesChecklist({
   missedPunches = [],
   shopCardChecks = [],
 }: {
-  result: ReconcileResult;
+  result: TimecardResult;
   earlyClockIns?: EarlyClockIn[];
   missedPunches?: MissedPunch[];
   shopCardChecks?: ShopCardCheck[];

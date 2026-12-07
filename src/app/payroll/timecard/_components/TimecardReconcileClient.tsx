@@ -30,7 +30,6 @@ import {
 import { parsePrePostExport } from "@/lib/parsePrePostExport";
 import {
   reconcileTimecard,
-  type ReconcileResult,
   type ReconcileCategoryResult,
 } from "../../actions/reconcileTimecard";
 import { ChangesChecklist } from "./ChangesChecklist";
@@ -38,6 +37,7 @@ import { EarlyClockIns } from "./EarlyClockIns";
 import { MissedPunches } from "./MissedPunches";
 import { buildShopCardChecks, type ShopCardCheck } from "./shopCardChecks";
 import { getShopBonusTotals } from "../actions";
+import { splitBonuses, type TimecardResult } from "./bonusSplit";
 
 function parseAsLocalDate(dateString: string) {
   const [year, month, day] = dateString.split("T")[0].split("-");
@@ -98,7 +98,7 @@ export function TimecardReconcileClient({ payPeriods, defaultPayPeriodId }: Prop
     defaultPayPeriodId ?? payPeriods[0]?.payPeriodId ?? ""
   );
   const [isProcessing, setIsProcessing] = useState(false);
-  const [result, setResult] = useState<ReconcileResult | null>(null);
+  const [result, setResult] = useState<TimecardResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sourceLabel, setSourceLabel] = useState<string | null>(null);
   // Only the Time Card export has punch times — null after a Pre-Post upload.
@@ -130,7 +130,7 @@ export function TimecardReconcileClient({ payPeriods, defaultPayPeriodId }: Prop
       );
       const shopBonuses = await getShopBonusTotals(selectedPayPeriodId);
       setShopCardChecks(buildShopCardChecks(reconciled, parsed.employees, shopBonuses));
-      setResult(reconciled);
+      setResult(splitBonuses(reconciled, parsed.employees));
       setEarlyClockIns(parsed.earlyClockIns);
       setMissedPunches(parsed.missedPunches);
       setSourceLabel("Time Card export");
@@ -157,7 +157,7 @@ export function TimecardReconcileClient({ payPeriods, defaultPayPeriodId }: Prop
       const reconciled = await reconcileTimecard(selectedPayPeriodId, parsed.employees, []);
       const shopBonuses = await getShopBonusTotals(selectedPayPeriodId);
       setShopCardChecks(buildShopCardChecks(reconciled, parsed.employees, shopBonuses));
-      setResult(reconciled);
+      setResult(splitBonuses(reconciled, parsed.employees));
       setSourceLabel("Pre-Post Employee Export (final check)");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to process file");
@@ -241,6 +241,8 @@ export function TimecardReconcileClient({ payPeriods, defaultPayPeriodId }: Prop
   // Gross/Net only ever come from the Pre-Post Employee Export — show the
   // columns only when at least one row actually has them.
   const showPayColumns = sortedEmployees.some((e) => e.grossPay != null || e.netPay != null);
+  // Christmas bonuses only come around once a year — hide the column otherwise.
+  const showChristmasColumn = sortedEmployees.some((e) => e.christmasBonus.status !== "none");
 
   return (
     <div className="space-y-6">
@@ -377,7 +379,8 @@ export function TimecardReconcileClient({ payPeriods, defaultPayPeriodId }: Prop
                     <TableHead>Holiday</TableHead>
                     <TableHead>Commission</TableHead>
                     <TableHead>Mileage</TableHead>
-                    <TableHead>Bonus</TableHead>
+                    <TableHead>Monthly Bonus</TableHead>
+                    {showChristmasColumn && <TableHead>Christmas Bonus</TableHead>}
                     {showPayColumns && (
                       <>
                         <TableHead className="text-right">Gross</TableHead>
@@ -437,8 +440,19 @@ export function TimecardReconcileClient({ payPeriods, defaultPayPeriodId }: Prop
                         <CategoryBadge result={emp.mileage} />
                       </TableCell>
                       <TableCell>
-                        <CategoryBadge result={emp.bonus} />
+                        <CategoryBadge result={emp.monthlyBonus} />
                       </TableCell>
+                      {showChristmasColumn && (
+                        <TableCell>
+                          {emp.christmasPaycorOnly ? (
+                            <Badge variant="secondary">
+                              Paycor only ${emp.christmasBonus.csvValue.toFixed(2)}
+                            </Badge>
+                          ) : (
+                            <CategoryBadge result={emp.christmasBonus} />
+                          )}
+                        </TableCell>
+                      )}
                       {showPayColumns && (
                         <>
                           <TableCell className="text-right">

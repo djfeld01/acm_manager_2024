@@ -1,5 +1,6 @@
 import Papa from "papaparse";
 import {
+  isChristmasBonusCode,
   isShopCardsCode,
   isShopCode,
   type EmployeeTimecardSummary,
@@ -34,6 +35,7 @@ function emptySummary(
     otherEarningsTotalCsv: 0,
     shopCodedCsv: 0,
     shopCardsCsv: 0,
+    christmasBonusCsv: 0,
     grossPay: null,
     netPay: null,
   };
@@ -98,6 +100,7 @@ export async function parsePrePostExport(file: File): Promise<ParsedPrePostExpor
     else if (isShopCardsCode(code)) emp.shopCardsCsv += amount;
     else if (code) {
       if (isShopCode(code)) emp.shopCodedCsv += amount;
+      if (isChristmasBonusCode(code)) emp.christmasBonusCsv += amount;
       const existing = emp.otherEarningsCsv.find((o) => o.code === code);
       if (existing) existing.amount += amount;
       else emp.otherEarningsCsv.push({ code, amount });
