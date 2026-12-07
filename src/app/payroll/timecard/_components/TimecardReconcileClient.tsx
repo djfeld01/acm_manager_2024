@@ -186,7 +186,9 @@ export function TimecardReconcileClient({ payPeriods, defaultPayPeriodId }: Prop
       hrs4(emp.holidayHoursExport),
       hrs4(emp.vacationHoursExport),
       "",
-      r2(emp.christmasBonusExport),
+      // Corporate Christmas bonuses live only in Paycor — carry Paycor's
+      // amount so the export doesn't zero them out.
+      r2(emp.christmasPaycorOnly ? emp.christmasBonus.csvValue : emp.christmasBonusExport),
       r2(emp.monthlyIncentiveExport),
       r2(emp.commissionExport),
       r2(emp.mileageExport),
