@@ -32,6 +32,10 @@ export interface EmployeeTimecardSummary {
   /** "Shop Cards" — gift cards paid outside payroll, entered only so they're
    *  taxed. Kept out of the bonus total. */
   shopCardsCsv: number;
+  /** Christmas bonus ("Cbonus" in Paycor). Also counted in the bonus total,
+   *  so it can be split back out to compare against the app's Christmas
+   *  bonuses on its own. */
+  christmasBonusCsv: number;
   /** Only populated when parsed from the Pre-Post Employee Export — Paycor's
    *  own final computed gross/net pay for this employee at this department.
    *  Purely informational (nothing in the app computes taxes to compare
@@ -96,6 +100,11 @@ export function isShopCardsCode(code: string) {
   return /^shop ?cards?$/i.test(code.trim());
 }
 
+/** Paycor's Christmas bonus earnings code. */
+export function isChristmasBonusCode(code: string) {
+  return /^c ?bonus$/i.test(code.trim()) || /christmas/i.test(code);
+}
+
 /** A shop bonus keyed under "Shop" instead of "Monthly In". */
 export function isShopCode(code: string) {
   return /^shop$/i.test(code.trim());
@@ -149,6 +158,7 @@ function emptySummary(
     otherEarningsTotalCsv: 0,
     shopCodedCsv: 0,
     shopCardsCsv: 0,
+    christmasBonusCsv: 0,
     grossPay: null,
     netPay: null,
   };
@@ -313,6 +323,7 @@ export async function parseTimecardCsv(
       else if (isShopCardsCode(code)) emp.shopCardsCsv += payItem;
       else {
         if (isShopCode(code)) emp.shopCodedCsv += payItem;
+        if (isChristmasBonusCode(code)) emp.christmasBonusCsv += payItem;
         const existing = emp.otherEarningsCsv.find((o) => o.code === code);
         if (existing) existing.amount += payItem;
         else emp.otherEarningsCsv.push({ code, amount: payItem });
